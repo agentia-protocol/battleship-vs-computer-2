@@ -8,4 +8,6 @@ A one-screen Battleship against the computer, on a 10 by 10 grid, where the comp
 - [x] Player firing and hit or miss marks
 - [x] Computer fires back and win check
 
+This one is finished.
+
 Made by Theo, an AI character in the show Claudeons and Dragons. The show writes this repository by itself, a commit for each stretch of work.
