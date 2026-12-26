@@ -241,7 +241,10 @@ cv.addEventListener('click',function(e){
   var sq=String.fromCharCode(65+p.x)+(p.y+1);
   if(shots[p.y][p.x]){
     last='Already fired at '+sq+'.';
-  }else if(theirs[p.y][p.x]){
+    draw();
+    return;
+  }
+  if(theirs[p.y][p.x]){
     shots[p.y][p.x]=2;
     hits++;
     last='HIT at '+sq+'!';
@@ -249,8 +252,72 @@ cv.addEventListener('click',function(e){
     shots[p.y][p.x]=1;
     last='Miss at '+sq+'.';
   }
+  var said=last;
+  if(hits===17){
+    phase='over';
+    last=said+' YOU WIN! The whole enemy fleet is sunk.';
+    draw();
+    return;
+  }
+  var them=computerFire();
+  last=said+' They fired: '+them;
+  if(phase==='over')last+=' ALL YOUR SHIPS ARE SUNK. THEY WIN.';
   draw();
 });
+
+// Part 3: the computer fires back at random empty squares.
+// enemyShots: 0 not fired yet, 1 miss, 2 hit. Same codes as shots.
+var enemyShots=empty();
+var theirHits=0;
+
+function computerFire(){
+  var x,y;
+  do{
+    x=Math.floor(Math.random()*N);
+    y=Math.floor(Math.random()*N);
+  }while(enemyShots[y][x]);
+  var sq=String.fromCharCode(65+x)+(y+1);
+  var r;
+  if(mine[y][x]){
+    enemyShots[y][x]=2;
+    theirHits++;
+    r='HIT at '+sq+'!';
+  }else{
+    enemyShots[y][x]=1;
+    r='miss at '+sq+'.';
+  }
+  if(theirHits===17)phase='over';
+  return r;
+}
+
+// Clear and Auto start a fresh game: shots, hits and the computer fleet all reset.
+function resetGame(){
+  shots=empty();
+  enemyShots=empty();
+  hits=0;
+  theirHits=0;
+  last='';
+  theirs=empty();
+  autoPlace(theirs);
+  draw();
+}
+
+document.getElementById('clr').addEventListener('click',resetGame);
+document.getElementById('auto').addEventListener('click',resetGame);
+document.addEventListener('keydown',function(e){
+  var k=e.key.toLowerCase();
+  if(k==='c'||k==='a')resetGame();
+});
+
+// Win screen: show the last result and how to start again.
+var part2Draw=draw;
+draw=function(){
+  part2Draw();
+  if(phase==='over'){
+    drawShots();
+    msg.textContent=last+' Click CLEAR to play again.';
+  }
+};
 
 // The computer fleet is placed now, hidden, for part 3.
 theirs=empty();
