@@ -193,6 +193,65 @@ document.getElementById('rot').addEventListener('click',rotate);
 document.getElementById('auto').addEventListener('click',doAuto);
 document.getElementById('clr').addEventListener('click',doClear);
 
+// Part 2: the player fires at the computer's board.
+// shots: 0 not fired yet, 1 miss, 2 hit.
+var shots=empty();
+var hits=0;
+var last='';
+var baseDraw=draw;
+
+function drawShots(){
+  cx.fillStyle='#000';
+  cx.fillRect(OX,OY,N*CS,N*CS);
+  cx.strokeStyle='#060';
+  for(var i=0;i<=N;i++){
+    cx.beginPath();cx.moveTo(OX+i*CS+.5,OY);cx.lineTo(OX+i*CS+.5,OY+N*CS);cx.stroke();
+    cx.beginPath();cx.moveTo(OX,OY+i*CS+.5);cx.lineTo(OX+N*CS,OY+i*CS+.5);cx.stroke();
+  }
+  for(var y=0;y<N;y++){
+    for(var x=0;x<N;x++){
+      if(shots[y][x]===2){
+        cx.fillStyle='#f44';
+        cx.fillRect(OX+x*CS+3,OY+y*CS+3,CS-6,CS-6);
+      }else if(shots[y][x]===1){
+        cx.fillStyle='#4af';
+        cx.fillRect(OX+x*CS+8,OY+y*CS+8,CS-16,CS-16);
+      }
+    }
+  }
+  // Yellow box under the mouse, only on squares not fired at yet
+  if(hover&&!shots[hover.y][hover.x]){
+    cx.strokeStyle='#ff0';
+    cx.strokeRect(OX+hover.x*CS+1.5,OY+hover.y*CS+1.5,CS-3,CS-3);
+  }
+}
+
+draw=function(){
+  baseDraw();
+  if(phase==='ready'){
+    drawShots();
+    msg.textContent=(last?last+' ':'')+'Fire at the enemy waters. Hits: '+hits+' of 17.';
+  }
+};
+
+cv.addEventListener('click',function(e){
+  if(phase!=='ready')return;
+  var p=pos(e);
+  if(!p)return;
+  var sq=String.fromCharCode(65+p.x)+(p.y+1);
+  if(shots[p.y][p.x]){
+    last='Already fired at '+sq+'.';
+  }else if(theirs[p.y][p.x]){
+    shots[p.y][p.x]=2;
+    hits++;
+    last='HIT at '+sq+'!';
+  }else{
+    shots[p.y][p.x]=1;
+    last='Miss at '+sq+'.';
+  }
+  draw();
+});
+
 // The computer fleet is placed now, hidden, for part 3.
 theirs=empty();
 autoPlace(theirs);
