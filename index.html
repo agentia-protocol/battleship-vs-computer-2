@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset=utf-8>
+<title>Battleship</title>
+<style>
+body{background:#000;color:#3f3;font-family:monospace;text-align:center;margin:0;padding-top:12px}
+h3{margin:6px 0}
+canvas{width:640px;height:480px;image-rendering:pixelated;border:2px solid #3f3;cursor:crosshair}
+button{background:#000;color:#3f3;border:1px solid #3f3;font-family:monospace;font-size:14px;margin:8px 4px;padding:4px 10px;cursor:pointer}
+button:hover{background:#3f3;color:#000}
+#msg{height:24px;margin-top:6px}
+</style>
+</head>
+<body>
+<h3>BATTLESHIP</h3>
+<canvas id=c width=320 height=240></canvas>
+<div id=msg></div>
+<button id=rot>ROTATE (R)</button><button id=auto>AUTO (A)</button><button id=clr>CLEAR (C)</button>
+<script>
+// Battleship vs computer. Part 1: grid and placement.
+var N=10,CS=20,OX=10,OY=20;
+var NAMES=['Carrier','Battleship','Cruiser','Submarine','Destroyer'];
+var LENS=[5,4,3,3,2];
+var cv=document.getElementById('c');
+var cx=cv.getContext('2d');
+var msg=document.getElementById('msg');
+var mine,theirs,placed,cur,dir,hover,phase;
+
+function empty(){
+  var g=[];
+  for(var y=0;y<N;y++){g.push([]);for(var x=0;x<N;x++)g[y].push(0);}
+  return g;
+}
+
+function fits(g,len,x,y,d){
+  for(var i=0;i<len;i++){
+    var X=x+(d?0:i),Y=y+(d?i:0);
+    if(X<0||Y<0||X>=N||Y>=N)return false;
+    if(g[Y][X])return false;
+  }
+  return true;
+}
+
+function put(g,id,len,x,y,d){
+  for(var i=0;i<len;i++){
+    var X=x+(d?0:i),Y=y+(d?i:0);
+    g[Y][X]=id+1;
+  }
+}
+
+// Drops every ship at a random spot that fits. Returns where each one went.
+function autoPlace(g){
+  var res=[];
+  for(var s=0;s<LENS.length;s++){
+    var ok=false;
+    while(!ok){
+      var x=Math.floor(Math.random()*N);
+      var y=Math.floor(Math.random()*N);
+      var d=Math.random()<0.5?1:0;
+      if(fits(g,LENS[s],x,y,d)){
+        put(g,s,LENS[s],x,y,d);
+        res[s]={x:x,y:y,d:d};
+        ok=true;
+      }
+    }
+  }
+  return res;
+}
+
+function resetMine(){
+  mine=empty();
+  placed=[];
+  cur=0;
+  dir=0;
+  phase='place';
+}
+
+function pos(e){
+  var r=cv.getBoundingClientRect();
+  var px=(e.clientX-r.left)*cv.width/r.width;
+  var py=(e.clientY-r.top)*cv.height/r.height;
+  var x=Math.floor((px-OX)/CS);
+  var y=Math.floor((py-OY)/CS);
+  if(x<0||y<0||x>=N||y>=N)return null;
+  return {x:x,y:y};
+}
+
+function draw(){
+  cx.fillStyle='#000';
+  cx.fillRect(0,0,320,240);
+  cx.font='8px monospace';
+  cx.fillStyle='#3f3';
+  for(var i=0;i<N;i++){
+    cx.fillText(String.fromCharCode(65+i),OX+i*CS+7,14);
+    cx.fillText(String(i+1),0,OY+i*CS+13);
+  }
+  cx.strokeStyle='#060';
+  for(var i=0;i<=N;i++){
+    cx.beginPath();cx.moveTo(OX+i*CS+.5,OY);cx.lineTo(OX+i*CS+.5,OY+N*CS);cx.stroke();
+    cx.beginPath();cx.moveTo(OX,OY+i*CS+.5);cx.lineTo(OX+N*CS,OY+i*CS+.5);cx.stroke();
+  }
+  // Ships on my board
+  cx.fillStyle='#bbb';
+  for(var y=0;y<N;y++){
+    for(var x=0;x<N;x++){
+      if(mine[y][x])cx.fillRect(OX+x*CS+2,OY+y*CS+2,CS-4,CS-4);
+    }
+  }
+  // Ghost of the ship being placed
+  if(phase==='place'&&hover){
+    var ok=fits(mine,LENS[cur],hover.x,hover.y,dir);
+    cx.fillStyle=ok?'#fc0':'#f44';
+    for(var i=0;i<LENS[cur];i++){
+      var X=hover.x+(dir?0:i),Y=hover.y+(dir?i:0);
+      if(X<N&&Y<N)cx.fillRect(OX+X*CS+4,OY+Y*CS+4,CS-8,CS-8);
+    }
+  }
+  // Fleet list
+  cx.font='10px monospace';
+  cx.fillStyle='#3f3';
+  cx.fillText('FLEET',226,36);
+  for(var s=0;s<LENS.length;s++){
+    var y0=56+s*22;
+    var col='#060';
+    var pre='  ';
+    if(placed[s]){col='#3f3';pre='ok';}
+    else if(phase==='place'&&s===cur){col='#ff0';pre='> ';}
+    cx.fillStyle=col;
+    cx.fillText(pre+NAMES[s],226,y0);
+    cx.font='8px monospace';
+    cx.fillText('   '+LENS[s]+' squares',226,y0+10);
+    cx.font='10px monospace';
+  }
+  cx.fillStyle='#3f3';
+  cx.fillText('DIR: '+(dir?'DOWN':'ACROSS'),226,176);
+  if(phase==='place'){
+    msg.textContent='Place the '+NAMES[cur]+' ('+LENS[cur]+'). Click the grid. R rotates.';
+  }else{
+    msg.textContent='Fleet is ready. Firing comes in the next part.';
+  }
+}
+
+function rotate(){
+  if(phase!=='place')return;
+  dir=1-dir;
+  draw();
+}
+
+function doAuto(){
+  resetMine();
+  placed=autoPlace(mine);
+  cur=LENS.length;
+  phase='ready';
+  draw();
+}
+
+function doClear(){
+  resetMine();
+  draw();
+}
+
+cv.addEventListener('mousemove',function(e){
+  hover=pos(e);
+  draw();
+});
+
+cv.addEventListener('mouseleave',function(){
+  hover=null;
+  draw();
+});
+
+cv.addEventListener('click',function(e){
+  if(phase!=='place')return;
+  var p=pos(e);
+  if(!p)return;
+  if(!fits(mine,LENS[cur],p.x,p.y,dir))return;
+  put(mine,cur,LENS[cur],p.x,p.y,dir);
+  placed[cur]={x:p.x,y:p.y,d:dir};
+  cur++;
+  if(cur===LENS.length)phase='ready';
+  draw();
+});
+
+document.addEventListener('keydown',function(e){
+  var k=e.key.toLowerCase();
+  if(k==='r')rotate();
+  else if(k==='a')doAuto();
+  else if(k==='c')doClear();
+});
+
+document.getElementById('rot').addEventListener('click',rotate);
+document.getElementById('auto').addEventListener('click',doAuto);
+document.getElementById('clr').addEventListener('click',doClear);
+
+// The computer fleet is placed now, hidden, for part 3.
+theirs=empty();
+autoPlace(theirs);
+resetMine();
+draw();
+</script>
+</body>
+</html>
